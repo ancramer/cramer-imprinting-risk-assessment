@@ -245,7 +245,7 @@ p_vul <- ggplot(plot_df, aes(birthyear, prop_unprotected, color = strain)) +
   geom_line(linewidth = 1.1) +
   scale_color_manual(values = group_colors) +
   scale_y_continuous(
-    limits = c(0.2, 1),
+    limits = c(0, 1),
     breaks = seq(0, 1, 0.2),
     labels = scales::number_format(accuracy = 0.1)
   ) +
@@ -256,13 +256,27 @@ p_vul <- ggplot(plot_df, aes(birthyear, prop_unprotected, color = strain)) +
   ) +
   labs(
     x = "Birth year",
-    y = "Proportion vulnerable (unprotected)",
+    y = "Proportion vulnerable",
     color = NULL
   ) +
   theme_classic(base_size = 13) +
   line_plot_theme
 
 p_vul
+
+# print min and max
+vulnerability_range <- plot_df |>
+  group_by(strain) |>
+  summarise(
+    min_value = min(prop_unprotected, na.rm = TRUE),
+    min_birthyear = birthyear[which.min(prop_unprotected)],
+    max_value = max(prop_unprotected, na.rm = TRUE),
+    max_birthyear = birthyear[which.max(prop_unprotected)],
+    .groups = "drop"
+  )
+
+vulnerability_range
+
 
 #### C: Vulnerability maps #####################################################
 
@@ -288,7 +302,12 @@ p1 <- ggplot(p1_data) +
   labs(fill = "Proportion\nvulnerable") +
   coord_sf(expand = FALSE) +
   theme_map() +
-  faceted_map_theme
+  faceted_map_theme +
+  theme(
+    strip.text = element_text(
+      size = 15
+    )
+  )
 
 p1
 
@@ -297,9 +316,9 @@ figure2_panel <- assemble_three_panel(
   p_vul,
   p1,
   c(
-    "Age distribution by county across the United States",
-    "Proportion unprotected by imprint by birth year",
-    "Proportion of population unprotected by imprint in the United States"
+#    "Age distribution by county across the United States",
+#    "Proportion unprotected by imprint by birth year",
+#    "Proportion of population unprotected by imprint in the United States"
   )
 )
 
@@ -401,7 +420,10 @@ p2 <- ggplot(p2_data) +
   labs(fill = "Proportion\nat risk") +
   coord_sf(expand = FALSE) +
   theme_map() +
-  faceted_map_theme
+  faceted_map_theme +
+  theme(
+    strip.text = element_text(size = 15)
+  )
 
 p2
 
@@ -410,9 +432,9 @@ figure3_panel <- assemble_three_panel(
   q,
   p2,
   c(
-    "Comorbidity distribution by county across the United States",
-    "Prevalence of demographic vulnerability factors\n(age and comorbidities)",
-    "Proportion of population at high risk of severe influenza in the United States"
+#    "Comorbidity distribution by county across the United States",
+#    "Prevalence of demographic vulnerability factors\n(age and comorbidities)",
+#    "Proportion of population at high risk of severe influenza in the United States"
   )
 )
 
@@ -427,7 +449,7 @@ ggsave(
 )
 
 #### Panel Figure 4 ############################################################
-#### A-C: County-level relationships ###########################################
+#### C-E: County-level relationships ###########################################
 
 age_comorb_risksev$median_age <- as.numeric(age_comorb_risksev$median_age)
 
@@ -447,10 +469,10 @@ plot_age2 <- ggplot(age_comorb_risksev) +
     intercept = coef(lm_age_H7)[["(Intercept)"]],
     color = line_colors[["Group 2"]], linewidth = 1.2
   ) +
-  annotate("text", x = 50, y = 0.60, label = r2_label(lm_age_H5),
-           color = line_colors[["Group 1"]], hjust = 1, size = 7) +
-  annotate("text", x = 50, y = 0.70, label = r2_label(lm_age_H7),
-           color = line_colors[["Group 2"]], hjust = 1, size = 7) +
+#  annotate("text", x = 50, y = 0.60, label = r2_label(lm_age_H5),
+#           color = line_colors[["Group 1"]], hjust = 1, size = 7) +
+#  annotate("text", x = 50, y = 0.70, label = r2_label(lm_age_H7),
+#           color = line_colors[["Group 2"]], hjust = 1, size = 7) +
   scale_color_manual(values = group_colors, name = "Group") +
   guides(color = guide_legend(override.aes = list(alpha = 1, size = 4))) +
   labs(x = "Median age", y = "Proportion at high risk\nfor severe influenza") +
@@ -473,10 +495,10 @@ plot_risk2 <- ggplot(age_comorb_risksev) +
     intercept = coef(lm_risk_H7)[["(Intercept)"]],
     color = line_colors[["Group 2"]], linewidth = 1.2
   ) +
-  annotate("text", x = 0.485, y = 0.60, label = r2_label(lm_risk_H5),
-           color = line_colors[["Group 1"]], hjust = 1, size = 7) +
-  annotate("text", x = 0.50, y = 0.70, label = r2_label(lm_risk_H7),
-           color = line_colors[["Group 2"]], hjust = 1, size = 7) +
+#  annotate("text", x = 0.485, y = 0.60, label = r2_label(lm_risk_H5),
+#           color = line_colors[["Group 1"]], hjust = 1, size = 7) +
+#  annotate("text", x = 0.50, y = 0.70, label = r2_label(lm_risk_H7),
+#           color = line_colors[["Group 2"]], hjust = 1, size = 7) +
   scale_color_manual(values = group_colors, name = "Group") +
   guides(color = guide_legend(override.aes = list(alpha = 1, size = 4))) +
   labs(x = "Proportion with comorbidity", y = "Proportion at high risk\nfor severe influenza") +
@@ -487,10 +509,10 @@ plot_risk2 <- ggplot(age_comorb_risksev) +
 lm_unprotected_H5 <- lm(risk_severe_H5 ~ risk_unprot_H5, data = age_comorb_risksev)
 lm_unprotected_H7 <- lm(risk_severe_H7 ~ risk_unprot_H7, data = age_comorb_risksev)
 
-x_H5 <- quantile(age_comorb_risksev$risk_unprot_H5, 0.01, na.rm = TRUE)
-x_H7 <- quantile(age_comorb_risksev$risk_unprot_H7, 0.01, na.rm = TRUE)
-y_H5 <- quantile(age_comorb_risksev$risk_severe_H5, 0.97, na.rm = TRUE)
-y_H7 <- quantile(age_comorb_risksev$risk_severe_H7, 0.97, na.rm = TRUE)
+# x_H5 <- quantile(age_comorb_risksev$risk_unprot_H5, 0.01, na.rm = TRUE)
+# x_H7 <- quantile(age_comorb_risksev$risk_unprot_H7, 0.01, na.rm = TRUE)
+# y_H5 <- quantile(age_comorb_risksev$risk_severe_H5, 0.97, na.rm = TRUE)
+# y_H7 <- quantile(age_comorb_risksev$risk_severe_H7, 0.97, na.rm = TRUE)
 
 plot_unimprinted <- ggplot(age_comorb_risksev) +
   geom_point(aes(risk_unprot_H7, risk_severe_H7, color = median_age), alpha = 0.6, size = 2) +
@@ -508,16 +530,16 @@ plot_unimprinted <- ggplot(age_comorb_risksev) +
     intercept = coef(lm_unprotected_H5)[["(Intercept)"]],
     color = line_colors[["Group 1"]], linewidth = 1.2
   ) +
-  annotate("text", x = x_H5, y = y_H5, label = r2_label(lm_unprotected_H5),
-           color = line_colors[["Group 1"]], hjust = 0, size = 7) +
-  annotate("text", x = x_H7, y = y_H7, label = r2_label(lm_unprotected_H7),
-           color = line_colors[["Group 2"]], hjust = 0, size = 7) +
+#  annotate("text", x = x_H5, y = y_H5, label = r2_label(lm_unprotected_H5),
+#           color = line_colors[["Group 1"]], hjust = 0, size = 7) +
+#  annotate("text", x = x_H7, y = y_H7, label = r2_label(lm_unprotected_H7),
+#           color = line_colors[["Group 2"]], hjust = 0, size = 7) +
   labs(x = "Proportion unimprinted/unprotected",
        y = "Proportion at high risk\nfor severe influenza") +
   theme_minimal(base_size = 18) +
   figure4_theme
 
-#### D-E: State and census-region results ######################################
+#### A-B: State and census-region results ######################################
 
 state_lookup_df <- tibble(
   state_fips = c("01", "02", "04", "05", "06", "08", "09", "10", "12", "13", "15", "16",
@@ -573,67 +595,222 @@ region_colors <- c(
 )
 
 make_state_plot <- function(risk_var, group_number) {
+  
   ordered_states <- state_risks |>
     mutate(state = fct_reorder(state, .data[[risk_var]]))
   
   county_data <- data_for_regions_states |>
     mutate(state = factor(state, levels = levels(ordered_states$state)))
   
+  # Calculate national average weighted by county population
+  national_average <- county_data |>
+    filter(
+      !is.na(.data[[risk_var]]),
+      !is.na(county_pop)
+    ) |>
+    summarise(
+      value = weighted.mean(
+        .data[[risk_var]],
+        w = county_pop
+      )
+    ) |>
+    pull(value)
+  
   ggplot() +
     geom_violin(
       data = county_data,
-      aes(y = state, x = .data[[risk_var]], fill = census_region_main),
-      color = NA, alpha = 0.9, scale = "width"
+      aes(
+        y = state,
+        x = .data[[risk_var]],
+        fill = census_region_main
+      ),
+      color = NA,
+      alpha = 0.9,
+      scale = "width"
     ) +
     geom_jitter(
       data = county_data,
-      aes(y = state, x = .data[[risk_var]]),
-      color = "grey40", alpha = 0.3, height = 0.25, size = 1
+      aes(
+        y = state,
+        x = .data[[risk_var]]
+      ),
+      color = "grey40",
+      alpha = 0.3,
+      height = 0.25,
+      size = 1
     ) +
     geom_point(
       data = ordered_states,
-      aes(y = state, x = .data[[risk_var]]),
-      color = "grey30", alpha = 0.8, size = 2
+      aes(
+        y = state,
+        x = .data[[risk_var]]
+      ),
+      color = "grey30",
+      alpha = 0.8,
+      size = 2
+    ) +
+    geom_vline(
+      xintercept = national_average,
+      color = "black",
+      linetype = "dashed",
+      linewidth = 0.8
     ) +
     scale_fill_manual(values = region_colors) +
     labs(
       y = "State",
-      x = paste0("Proportion at high risk \nfor severe group ", group_number, " disease"),
+      x = paste0(
+        "Proportion at high risk \nfor severe group ",
+        group_number,
+        " disease"
+      ),
       fill = "U.S. Census Region"
     ) +
     theme_minimal(base_size = 12) +
     figure4_theme +
-    theme(axis.text.y = element_text(size = 7))
+    theme(
+      axis.text.y = element_text(size = 7)
+    )
 }
 
 G1_results <- make_state_plot("risk_severe_H5", 1)
 G2_results <- make_state_plot("risk_severe_H7", 2)
 
+state_rankings <- state_risks |>
+  mutate(
+    # Rank 1 = highest-risk state
+    group1_rank = min_rank(desc(risk_severe_H5)),
+    group2_rank = min_rank(desc(risk_severe_H7)),
+    
+    # Positive = moved toward higher risk under Group 2
+    rank_change = group1_rank - group2_rank,
+    
+    # Average state-level risk across the two scenarios
+    average_risk = rowMeans(
+      cbind(risk_severe_H5, risk_severe_H7),
+      na.rm = TRUE
+    )
+  ) |>
+  arrange(group2_rank)
+
+state_rankings
+
+regional_rank_changes <- state_rankings |>
+  group_by(census_region_main) |>
+  summarise(
+    number_states = n(),
+    mean_rank_change = mean(rank_change, na.rm = TRUE),
+    median_rank_change = median(rank_change, na.rm = TRUE),
+    min_rank_change = min(rank_change, na.rm = TRUE),
+    max_rank_change = max(rank_change, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  mutate(
+    mean_rank_change = round(mean_rank_change, 1),
+    median_rank_change = round(median_rank_change, 1)
+  )
+
+regional_rank_changes
+
+regional_rank_changes |>
+  mutate(
+    census_region_main = factor(
+      census_region_main,
+      levels = c("Northeast", "West", "Midwest", "South")
+    )
+  ) |>
+  arrange(census_region_main)
+
+largest_increases <- state_rankings |>
+  arrange(desc(rank_change)) |>
+  select(
+    state,
+    census_region_main,
+    risk_severe_H5,
+    group1_rank,
+    risk_severe_H7,
+    group2_rank,
+    rank_change
+  ) |>
+  slice_head(n = 10)
+
+largest_increases
+
+largest_declines <- state_rankings |>
+  arrange(rank_change) |>
+  select(
+    state,
+    census_region_main,
+    risk_severe_H5,
+    group1_rank,
+    risk_severe_H7,
+    group2_rank,
+    rank_change
+  ) |>
+  slice_head(n = 10)
+
+largest_declines
+
 #### Assemble Figure 4 #########################################################
 
-a <- plot_age2 + labs(y = NULL)
-b <- plot_risk2 + labs(y = NULL)
-c <- plot_unimprinted + labs(y = NULL)
-d <- G1_results
-e <- G2_results
+# Top row: state-result plots
+a <- G1_results
+b <- G2_results
 
-legend_groups <- get_legend(a)
-legend_age <- get_legend(c)
-legend_bottom <- get_legend(d)
+# Bottom row: scatterplots
+c <- plot_age2 + labs(y = NULL)
+d <- plot_risk2 + labs(y = NULL)
+e <- plot_unimprinted + labs(y = NULL)
 
+# Extract legends before removing them from the individual plots
+legend_regions <- get_legend(a)
+legend_groups <- get_legend(c)
+legend_age <- get_legend(e)
+
+# Remove legends from individual panels
 a <- a + theme(legend.position = "none")
 b <- b + theme(legend.position = "none")
 c <- c + theme(legend.position = "none")
 d <- d + theme(legend.position = "none")
 e <- e + theme(legend.position = "none")
 
-shared_y_axis <- ggdraw() +
-  draw_label("Proportion at high risk\nfor severe influenza", angle = 90, size = 14)
+#### Top row: state results #####################################################
 
-top_panels <- plot_grid(
-  a, b, c,
+state_panels <- plot_grid(
+  a,
+  b,
+  ncol = 2,
+  labels = c("A", "B"),
+  label_size = panel_label_size,
+  label_fontface = "bold",
+  label_x = 0.01,
+  label_y = 0.99,
+  hjust = 0,
+  vjust = 1,
+  align = "h"
+)
+
+state_row <- plot_grid(
+  state_panels,
+  legend_regions,
+  ncol = 1,
+  rel_heights = c(1, 0.06)
+)
+
+#### Bottom row: scatterplots ##################################################
+
+shared_y_axis <- ggdraw() +
+  draw_label(
+    "Proportion at high risk\nfor severe influenza",
+    angle = 90,
+    size = 14
+  )
+
+scatter_panels <- plot_grid(
+  c,
+  d,
+  e,
   ncol = 3,
-  labels = c("A", "B", "C"),
+  labels = c("C", "D", "E"),
   label_size = panel_label_size,
   label_fontface = "bold",
   label_x = -0.01,
@@ -644,43 +821,40 @@ top_panels <- plot_grid(
   axis = "tblr"
 )
 
-top_main <- plot_grid(shared_y_axis, top_panels, ncol = 2, rel_widths = c(0.06, 1))
+scatter_main <- plot_grid(
+  shared_y_axis,
+  scatter_panels,
+  ncol = 2,
+  rel_widths = c(0.06, 1)
+)
 
-top_legend_row <- plot_grid(
+scatter_legend_row <- plot_grid(
   legend_groups,
   NULL,
-  plot_grid(NULL, legend_age, ncol = 2, rel_widths = c(0.15, 1)),
+  plot_grid(
+    NULL,
+    legend_age,
+    ncol = 2,
+    rel_widths = c(0.15, 1)
+  ),
   ncol = 3,
   rel_widths = c(1, 0.2, 1)
 )
 
-top_row <- plot_grid(top_main, top_legend_row, ncol = 1, rel_heights = c(1, 0.14))
-
-bottom_main <- plot_grid(
-  d, e,
-  ncol = 2,
-  labels = c("D", "E"),
-  label_size = panel_label_size,
-  label_fontface = "bold",
-  label_x = 0.01,
-  label_y = 0.99,
-  hjust = 0,
-  vjust = 1,
-  align = "h"
-)
-
-bottom_row <- plot_grid(
-  bottom_main,
-  legend_bottom,
+scatter_row <- plot_grid(
+  scatter_main,
+  scatter_legend_row,
   ncol = 1,
-  rel_heights = c(1, 0.06)
+  rel_heights = c(1, 0.25)
 )
+
+#### Combine rows ##############################################################
 
 figure4_panel <- plot_grid(
-  top_row,
-  bottom_row,
+  state_row,
+  scatter_row,
   ncol = 1,
-  rel_heights = c(0.78, 1.9)
+  rel_heights = c(1.9, 0.9)
 )
 
 figure4_panel
@@ -693,4 +867,3 @@ ggsave(
   dpi = 300,
   limitsize = FALSE
 )
-
