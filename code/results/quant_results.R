@@ -176,6 +176,7 @@ group1_extremes <- map_data_pop %>%
 
 group1_extremes
 
+# at the national level
 national_severe_risk <- map_data_pop %>%
   summarise(
     group1 = weighted.mean(
@@ -205,6 +206,131 @@ national_severe_risk <- map_data_pop %>%
 
 national_severe_risk
 
+# find counties
+county_risk_difference <- map_data_pop %>%
+  left_join(county_names, by = "fips") %>%
+  filter(
+    !is.na(risk_severe_H5),
+    !is.na(risk_severe_H7)
+  ) %>%
+  mutate(
+    # Absolute difference in risk
+    risk_difference = risk_severe_H7 - risk_severe_H5,
+    
+    # Absolute difference expressed in percentage points
+    risk_difference_pp = risk_difference * 100,
+    
+    # Relative percent increase from Group 1 to Group 2
+    relative_increase_percent =
+      (risk_severe_H7 - risk_severe_H5) /
+      risk_severe_H5 * 100
+  )
+
+# percent of counties higher for group 2 risk
+county_comparison_summary <- county_risk_difference %>%
+  summarise(
+    counties_compared = n(),
+    
+    counties_higher_group2 =
+      sum(risk_severe_H7 > risk_severe_H5),
+    
+    percent_higher_group2 =
+      mean(risk_severe_H7 > risk_severe_H5) * 100,
+    
+    counties_higher_group1 =
+      sum(risk_severe_H5 > risk_severe_H7),
+    
+    counties_equal =
+      sum(risk_severe_H5 == risk_severe_H7)
+  )
+
+county_comparison_summary
+
+# average county level diff between groups
+risk_difference_test <- t.test(
+  county_risk_difference$risk_difference_pp,
+  conf.level = 0.95
+)
+
+county_difference_summary <- tibble(
+  mean_increase_pp =
+    mean(county_risk_difference$risk_difference_pp),
+  
+  lower_95_ci =
+    risk_difference_test$conf.int[1],
+  
+  upper_95_ci =
+    risk_difference_test$conf.int[2],
+  
+  median_increase_pp =
+    median(county_risk_difference$risk_difference_pp),
+  
+  minimum_difference_pp =
+    min(county_risk_difference$risk_difference_pp),
+  
+  maximum_difference_pp =
+    max(county_risk_difference$risk_difference_pp)
+)
+
+county_difference_summary
+
+county_difference_summary %>%
+  select(
+    mean_increase_pp,
+    lower_95_ci,
+    upper_95_ci,
+    median_increase_pp,
+    minimum_difference_pp,
+    maximum_difference_pp
+  ) %>%
+  print(width = Inf)
+
+# which counties are group 1 higher risk
+county_risk_difference %>%
+  filter(risk_difference_pp <= 0) %>%
+  arrange(risk_difference_pp) %>%
+  select(
+    county,
+    state,
+    risk_severe_H5,
+    risk_severe_H7,
+    risk_difference_pp
+  )
+
+
+# areas where there's more difference
+state_difference_summary <- county_risk_difference %>%
+  group_by(state) %>%
+  summarise(
+    counties = n(),
+    
+    mean_group1_risk =
+      mean(risk_severe_H5) * 100,
+    
+    mean_group2_risk =
+      mean(risk_severe_H7) * 100,
+    
+    mean_difference_pp =
+      mean(risk_difference_pp),
+    
+    median_difference_pp =
+      median(risk_difference_pp),
+    
+    percent_counties_higher_group2 =
+      mean(risk_severe_H7 > risk_severe_H5) * 100,
+    
+    .groups = "drop"
+  ) %>%
+  arrange(desc(mean_difference_pp))
+
+state_difference_summary
+
+state_difference_summary %>%
+  slice_head(n = 10) %>%
+  print(width = Inf)
+
+risk_difference_extremes %>%
+  print(n = 20, width = Inf)
 
 
 #### Median age results ########################################################
