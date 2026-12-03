@@ -629,3 +629,315 @@ age_results <- county_avg_both2 |>
   )
 
 age_results
+
+
+#### Montana and Vermont age/comorbidity comparison ############################
+
+state_age_comorbidity <- comorbidity_data |>
+  # Keep the 50 states and DC; exclude Puerto Rico
+  filter(
+    state_fips != "72",
+    !is.na(state),
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(county_pop),
+    county_pop > 0
+  ) |>
+  group_by(state) |>
+  summarise(
+    n_counties = n_distinct(fips),
+    
+    # Typical county median age in each state
+    median_county_age = median(median_age),
+    
+    # Average county median age weighted by county population
+    population_weighted_age =
+      weighted.mean(median_age, county_pop),
+    
+    # Statewide population-weighted comorbidity prevalence
+    population_weighted_comorbidity =
+      weighted.mean(risk_comorb, county_pop),
+    
+    represented_population = sum(county_pop),
+    .groups = "drop"
+  ) |>
+  mutate(
+    comorbidity_percent =
+      100 * population_weighted_comorbidity,
+    
+    # Rank 1 means oldest
+    age_rank =
+      min_rank(desc(population_weighted_age)),
+    
+    # Rank 1 means lowest comorbidity
+    low_comorbidity_rank =
+      min_rank(population_weighted_comorbidity),
+    
+    total_states = n()
+  )
+
+# Results for Montana and Vermont
+montana_vermont_summary <- state_age_comorbidity |>
+  filter(state %in% c("MT", "VT")) |>
+  arrange(state) |>
+  select(
+    state,
+    n_counties,
+    median_county_age,
+    population_weighted_age,
+    age_rank,
+    comorbidity_percent,
+    low_comorbidity_rank,
+    total_states
+  )
+
+montana_vermont_summary
+
+national_age_comorbidity <- comorbidity_data |>
+  filter(
+    state_fips != "72",
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(county_pop),
+    county_pop > 0
+  ) |>
+  summarise(
+    national_population_weighted_age =
+      weighted.mean(median_age, county_pop),
+    
+    national_comorbidity_percent =
+      100 * weighted.mean(risk_comorb, county_pop)
+  )
+
+montana_vermont_comparison <- montana_vermont_summary |>
+  crossing(national_age_comorbidity) |>
+  mutate(
+    age_difference =
+      population_weighted_age -
+      national_population_weighted_age,
+    
+    comorbidity_difference_pp =
+      comorbidity_percent -
+      national_comorbidity_percent,
+    
+    older_than_national =
+      age_difference > 0,
+    
+    lower_comorbidity_than_national =
+      comorbidity_difference_pp < 0
+  )
+
+head(montana_vermont_comparison)
+
+#### Find counties whose relative risk changes between pandemic groups #########
+
+# Calculate population-weighted national reference values
+national_references <- comorbidity_data |>
+  filter(
+    state_fips != "72",       # Exclude Puerto Rico
+    !is.na(county_pop),
+    county_pop > 0,
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(risk_severe_H5),
+    !is.na(risk_severe_H7)
+  ) |>
+  summarise(
+    national_age =
+      weighted.mean(median_age, county_pop),
+    
+    national_comorbidity =
+      weighted.mean(risk_comorb, county_pop),
+    
+    national_group1_risk =
+      weighted.mean(risk_severe_H5, county_pop),
+    
+    national_group2_risk =
+      weighted.mean(risk_severe_H7, county_pop)
+  )
+
+national_references
+
+county_risk_switches <- comorbidity_data |>
+  filter(
+    state_fips != "72",
+    !is.na(county_label),
+    !is.na(county_pop),
+    county_pop > 0,
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(risk_severe_H5),
+    !is.na(risk_severe_H7)
+  ) |>
+  crossing(national_references) |>
+  mutate(
+    group1_difference =
+      risk_severe_H5 - national_group1_risk,
+    
+    group2_difference =
+      risk_severe_H7 - national_group2_risk,
+    
+    # Change in relative position between pandemic groups
+    relative_risk_shift =
+      group2_difference - group1_difference,
+    
+    older_than_average =
+      median_age > national_age,
+    
+    healthier_than_average =
+      risk_comorb < national_comorbidity,
+    
+    below_average_group1 =
+      risk_severe_H5 < national_group1_risk,
+    
+    above_average_group2 =
+      risk_severe_H7 > national_group2_risk
+  ) |>
+  filter(
+    older_than_average,
+    healthier_than_average,
+    below_average_group1,
+    above_average_group2
+  ) |>
+  arrange(desc(relative_risk_shift))
+
+(county_risk_switches |>
+  # Optional: exclude very small counties
+  filter(county_pop >= 10000) |>
+  mutate(
+    median_age = round(median_age, 1),
+    comorbidity_percent = round(100 * risk_comorb, 1),
+    group1_risk_percent = round(100 * risk_severe_H5, 1),
+    group2_risk_percent = round(100 * risk_severe_H7, 1),
+    group1_difference_pp = round(100 * group1_difference, 1),
+    group2_difference_pp = round(100 * group2_difference, 1),
+    relative_risk_shift_pp = round(100 * relative_risk_shift, 1)
+  ) |>
+  select(
+    county_label,
+    county_pop,
+    median_age,
+    comorbidity_percent,
+    group1_risk_percent,
+    group1_difference_pp,
+    group2_risk_percent,
+    group2_difference_pp,
+    relative_risk_shift_pp
+  ) |>
+  slice_head(n = 20) |>
+  print(n = 20, width = Inf))
+
+#### Find several qualifying counties within the same state ####################
+
+# Calculate population-weighted reference values for each state
+state_references <- comorbidity_data |>
+  filter(
+    state_fips != "72",
+    !is.na(state),
+    !is.na(county_pop),
+    county_pop > 0,
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(risk_severe_H5),
+    !is.na(risk_severe_H7)
+  ) |>
+  group_by(state) |>
+  summarise(
+    state_age =
+      weighted.mean(median_age, county_pop),
+    
+    state_comorbidity =
+      weighted.mean(risk_comorb, county_pop),
+    
+    state_group1_risk =
+      weighted.mean(risk_severe_H5, county_pop),
+    
+    state_group2_risk =
+      weighted.mean(risk_severe_H7, county_pop),
+    
+    .groups = "drop"
+  )
+
+# Check that the state reference table was created
+state_references
+
+# Recreate results while retaining the state column
+within_state_switches <- comorbidity_data |>
+  inner_join(state_references, by = "state") |>
+  filter(
+    !is.na(county_label),
+    !is.na(county_pop),
+    county_pop >= 10000,
+    !is.na(median_age),
+    !is.na(risk_comorb),
+    !is.na(risk_severe_H5),
+    !is.na(risk_severe_H7)
+  ) |>
+  mutate(
+    group1_difference =
+      risk_severe_H5 - state_group1_risk,
+    
+    group2_difference =
+      risk_severe_H7 - state_group2_risk,
+    
+    relative_risk_shift =
+      group2_difference - group1_difference
+  ) |>
+  filter(
+    median_age > state_age,
+    risk_comorb < state_comorbidity,
+    risk_severe_H5 < state_group1_risk,
+    risk_severe_H7 > state_group2_risk
+  )
+
+# Identify states with several qualifying counties
+states_with_examples <- within_state_switches |>
+  group_by(state) |>
+  summarise(
+    qualifying_counties = n(),
+    average_shift =
+      mean(relative_risk_shift),
+    largest_shift =
+      max(relative_risk_shift),
+    .groups = "drop"
+  ) |>
+  filter(qualifying_counties >= 3) |>
+  arrange(desc(qualifying_counties), desc(largest_shift))
+
+states_with_examples
+
+mississippi_examples <- within_state_switches |>
+  filter(state == "MS") |>
+  arrange(desc(relative_risk_shift)) |>
+  transmute(
+    county = county_label,
+    population = county_pop,
+    
+    median_age = round(median_age, 1),
+    state_age = round(state_age, 1),
+    
+    county_comorbidity_percent =
+      round(100 * risk_comorb, 1),
+    
+    state_comorbidity_percent =
+      round(100 * state_comorbidity, 1),
+    
+    group1_risk_percent =
+      round(100 * risk_severe_H5, 1),
+    
+    group1_difference_pp =
+      round(100 * group1_difference, 1),
+    
+    group2_risk_percent =
+      round(100 * risk_severe_H7, 1),
+    
+    group2_difference_pp =
+      round(100 * group2_difference, 1),
+    
+    relative_shift_pp =
+      round(100 * relative_risk_shift, 1)
+  )
+
+mississippi_examples |>
+  tibble::as_tibble() |>
+  print(n = Inf, width = Inf)
